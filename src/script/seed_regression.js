@@ -15,7 +15,6 @@ const {
 async function runSeed() {
   await mongoose.connect(process.env.MONGO_URL);
 
-  // 1. Dọn sạch và đảm bảo index (unique) tồn tại
   const models = [User, Project, Issue, Comment];
   await Promise.all(models.map((m) => m.deleteMany({})));
   await Promise.all(models.map((m) => m.syncIndexes()));

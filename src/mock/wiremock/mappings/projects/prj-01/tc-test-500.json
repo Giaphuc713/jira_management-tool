@@ -1,0 +1,25 @@
+{
+  "name": "TC-PRJ-500",
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/api/projects",
+    "headers": { "X-User-Id": { "equalTo": "6afd1c2c7c593acdcf1a8416" } },
+    "bodyPatterns": [
+      {
+        "equalToJson": { "key": "Test", "name": "Short Key" },
+        "ignoreExtraElements": true
+      }
+    ]
+  },
+  "response": {
+    "status": 500,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "error": {
+        "code": "VALIDATION_ERROR",
+        "message": "Service Not Found"
+      }
+    }
+  }
+}
