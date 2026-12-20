@@ -1,100 +1,153 @@
 import { test, expect } from "@playwright/test";
 import "dotenv/config";
 import {
-    TEST_USER_ID,
-    MEMBER_ID as CONST_MEMBER_ID,
-    PROJECT_KEY as CONST_PROJECT_KEY,
-} from "../../src/utilities/constant.js";
-import { schemaDoc, validateSchema } from "../../src/utilities/validation.js";
+  TEST_USER_ID,
+  MEMBER_ID,
+  MEMBER_ID_2,
+  USER_UNACTIVE_ID,
+} from "@/utilities/constant.js";
+import { schemaDoc, validateSchema } from "@/utilities/validation.js";
+import {
+  buildProject,
+  buildMissingKey,
+  keyAsLower,
+  keyPadded,
+} from "@/data-test/projects/prj-03/faker.js";
+import { UNKNOWN_USER_ID } from "@/data-test/projects/prj-03/invalid-values.js";
 
 const baseURL = process.env.BASE_URL;
-const projectKey = process.env.PROJECT_KEY || CONST_PROJECT_KEY;
-const memberId = process.env.MEMBER_ID || CONST_MEMBER_ID;
+const url = `${baseURL}/api/projects`;
+const headers = { "X-User-Id": TEST_USER_ID };
 
-const headers = {
-    "X-User-Id": TEST_USER_ID,
-};
+// project created by beforeEach (caller TEST_USER_ID is Admin) -> removed in afterEach
+let project;
 
-test.describe("PRJ-03 - GET /projects/:key", () => {
-    test.afterAll(async ({ request }) => {
-        await request.post(`${baseURL}/api/projects/${projectKey}/members`, {
-            headers,
-            data: {
-                userId: memberId,
-                role: "Member",
-            },
-        });
+test.describe("GET /projects/:key - PRJ-03", () => {
+  test.beforeEach(async ({ request }) => {
+    project = buildProject();
+    const res = await request.post(url, { headers, data: project });
+    expect(res.status()).toBe(201);
+  });
+
+  test.afterEach(async ({ request }) => {
+    await request.delete(`${url}/${project.key}`, { headers });
+  });
+
+  // ===================== Positive =====================
+  test("TC_TT2_PRJ-03_001 - Admin gets project with populated members", async ({
+    request,
+  }) => {
+    await request.post(`${url}/${project.key}/members`, {
+      headers,
+      data: { userId: MEMBER_ID, role: "Member" },
     });
-
-    // 1. Happy path: truyền vào key là PROJECT_KEY đọc từ env
-    test("Happy path - Lấy thông tin project kèm danh sách thành viên", async ({
-        request,
-    }) => {
-        const response = await request.get(
-            `${baseURL}/api/projects/${projectKey}`,
-            {
-                headers,
-            },
-        );
-        expect(response.status()).toBe(200);
-        const body = await response.json();
-
-        await validateSchema(
-            { request },
-            body,
-            schemaDoc.components.schemas.ProjectDetail,
-        );
-
+    await request.post(`${url}/${project.key}/members`, {
+      headers,
+      data: { userId: MEMBER_ID_2, role: "Viewer" },
     });
-    // 2. Negative path: not a member, gọi API xóa member khỏi projectKey rồi test API GET trả về 404
-    test("Negative path - User không phải member trả về 404 sau khi xóa khỏi project", async ({
-        request,
-    }) => {
-        const deleteResponse = await request.delete(
-            `${baseURL}/api/projects/${projectKey}/members/${memberId}`,
-            {
-                headers,
-            },
-        );
-        expect([204, 404]).toContain(deleteResponse.status());
+    const res = await request.get(`${url}/${project.key}`, { headers });
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    await validateSchema(
+      { request },
+      body,
+      schemaDoc.components.schemas.ProjectDetail,
+    );
 
-        const memberHeaders = {
-            "X-User-Id": memberId,
-        };
-        const getResponse = await request.get(
-            `${baseURL}/api/projects/${projectKey}`,
-            {
-                headers: memberHeaders,
-            },
-        );
-        expect(getResponse.status()).toBe(404);
-        const body = await getResponse.json();
-        await validateSchema({ request }, body, schemaDoc.components.schemas.Error);
+    expect(body.members).toHaveLength(3);
+  });
+
+  test("TC_TT2_PRJ-03_002 - Key in lower case is resolved (case-insensitive)", async ({
+    request,
+  }) => {
+    const res = await request.get(`${url}/${keyAsLower(project.key)}`, {
+      headers,
     });
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    expect(body.key).toBe(project.key);
+  });
 
-    // 3. Negative path: truyền vào projectKey là HTTT trả về 404
-    test("Negative path - Truyền vào projectKey là HTTT trả về 404", async ({
-        request,
-    }) => {
-        const response = await request.get(
-            `${baseURL}/api/projects/HTTT`,
-            {
-                headers,
-            },
-        );
-        expect(response.status()).toBe(404);
-        const body = await response.json();
-        await validateSchema({ request }, body, schemaDoc.components.schemas.Error);
-
+  test("TC_TT2_PRJ-03_003 - Key with surrounding spaces is trimmed", async ({
+    request,
+  }) => {
+    const res = await request.get(`${url}/${keyPadded(project.key)}`, {
+      headers,
     });
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    expect(body.key).toBe(project.key);
+  });
 
-    // 4. Negative path: không truyền header trả về 401
-    test("Negative path - return 401 when X-User-Id header is missing", async ({
-        request,
-    }) => {
-        const response = await request.get(
-            `${baseURL}/api/projects/${projectKey}`,
-        );
-        expect(response.status()).toBe(401);
+  test("TC_TT2_PRJ-03_004 - Member and Viewer can read the project (role x operation)", async ({
+    request,
+  }) => {
+    await request.post(`${url}/${project.key}/members`, {
+      headers,
+      data: { userId: MEMBER_ID, role: "Member" },
     });
+    await request.post(`${url}/${project.key}/members`, {
+      headers,
+      data: { userId: MEMBER_ID_2, role: "Viewer" },
+    });
+    const asMember = await request.get(`${url}/${project.key}`, {
+      headers: { "X-User-Id": MEMBER_ID },
+    });
+    expect(asMember.status()).toBe(200);
+    const asViewer = await request.get(`${url}/${project.key}`, {
+      headers: { "X-User-Id": MEMBER_ID_2 },
+    });
+    expect(asViewer.status()).toBe(200);
+    const body = await asViewer.json();
+    await validateSchema(
+      { request },
+      body,
+      schemaDoc.components.schemas.ProjectDetail,
+    );
+  });
+
+  // ===================== Negative: not found / not a member =====================
+  test("TC_TT2_PRJ-03_005 - Non-existent project returns 404", async ({
+    request,
+  }) => {
+    const res = await request.get(`${url}/${buildMissingKey()}`, { headers });
+    expect(res.status()).toBe(404);
+    const body = await res.json();
+    await validateSchema({ request }, body, schemaDoc.components.schemas.Error);
+  });
+
+  test("TC_TT2_PRJ-03_006 - Caller who is not a member gets 404", async ({
+    request,
+  }) => {
+    const res = await request.get(`${url}/${project.key}`, {
+      headers: { "X-User-Id": MEMBER_ID },
+    });
+    expect(res.status()).toBe(404);
+    const body = await res.json();
+    await validateSchema({ request }, body, schemaDoc.components.schemas.Error);
+  });
+
+  // ===================== Negative: authentication =====================
+  test("TC_TT2_PRJ-03_007 - Missing X-User-Id returns 401", async ({
+    request,
+  }) => {
+    const res = await request.get(`${url}/${project.key}`);
+    expect(res.status()).toBe(401);
+  });
+
+  test("TC_TT2_PRJ-03_008 - Unknown X-User-Id returns 401", async ({
+    request,
+  }) => {
+    const res = await request.get(`${url}/${project.key}`, {
+      headers: { "X-User-Id": UNKNOWN_USER_ID },
+    });
+    expect(res.status()).toBe(401);
+  });
+
+  test("TC_TT2_PRJ-03_009 - Inactive user returns 401", async ({ request }) => {
+    const res = await request.get(`${url}/${project.key}`, {
+      headers: { "X-User-Id": USER_UNACTIVE_ID },
+    });
+    expect(res.status()).toBe(401);
+  });
 });
