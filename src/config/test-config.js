@@ -18,9 +18,7 @@ if (!allowedTestTypes.includes(targetEnv)) {
   throw new Error(`Invalid TEST_TYPE: ${targetEnv}`);
 }
 
-const seedName = process.env.DATABASE;
 exports.testConfig = {
   env: process.env.ENV,
   baseURL: process.env.BASE_URL,
-  datasetPath: path.resolve(__dirname, "../script", `${seedName}.js`),
 };

@@ -6,10 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "seed": "node src/script/seed.js",
-    "seed:large": "node src/script/seed-large.js",
-    "test:regression": "cross-env TARGET_ENV=regression node src/script/seed.js && cross-env TARGET_ENV=regression npm run test",
-    "test:smoke": "cross-env TARGET_ENV=smoke node src/script/seed.js && cross-env TARGET_ENV=smoke npm run test",
+    "test:regression": "cross-env TARGET_ENV=regression npm run test",
+    "test:smoke": "cross-env TARGET_ENV=smoke npm run test",
     "mock": "json-server --watch src/mock/db.json  --port 4000 --read-only ",
     "test/mockoon": "npx playwright test tests/mocks/mockoon.spec.js",
     "test/wiremock": "npx playwright test tests/mocks/wiremock.spec.js",
@@ -32,6 +30,7 @@
     "mongoose": "^9.12.1"
   },
   "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
     "cross-env": "^10.1.0",
