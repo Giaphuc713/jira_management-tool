@@ -26,7 +26,7 @@ test.describe("GET /projects/:key - PRJ-03", () => {
   test.beforeEach(async ({ request }) => {
     project = buildProject();
     const res = await request.post(url, { headers, data: project });
-    expect(res.status()).toBe(201);
+    expect(res.status(), `payload=${JSON.stringify(project)}`).toBe(201);
   });
 
   test.afterEach(async ({ request }) => {

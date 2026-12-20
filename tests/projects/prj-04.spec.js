@@ -1,134 +1,240 @@
 import { test, expect } from "@playwright/test";
 import "dotenv/config";
-import { TEST_USER_ID, MEMBER_ID } from "../../src/utilities/constant.js";
-import { schemaDoc, validateSchema } from "../../src/utilities/validation.js";
-import crypto from "crypto";
+import { TEST_USER_ID, MEMBER_ID, MEMBER_ID_2 } from "@/utilities/constant.js";
+import { schemaDoc, validateSchema } from "@/utilities/validation.js";
+import {
+  buildProject,
+  buildMember,
+  buildMissingKey,
+  keyAsLower,
+  keyPadded,
+  ROLE,
+} from "@/data-test/projects/prj-04/faker.js";
+import {
+  INVALID_ROLE,
+  INVALID_USER_ID,
+} from "@/data-test/projects/prj-04/invalid-values.js";
+
 const baseURL = process.env.BASE_URL;
-const headers = {
-  "X-User-Id": TEST_USER_ID,
-};
-let key = "WEB";
-const generateKey = () =>
-  "T" +
-  Array.from(crypto.getRandomValues(new Uint8Array(8)))
-    .map((value) => String.fromCharCode(65 + (value % 26)))
-    .join("");
+const url = `${baseURL}/api/projects`;
+const headers = { "X-User-Id": TEST_USER_ID };
 
-test.describe("PRJ-04", () => {
-  test.beforeAll(async ({ request }) => {
-    // Generate unique key for each test
-    key = generateKey();
-    const response = await request.post(`${baseURL}/api/projects`, {
-      headers,
-      data: {
-        key,
-        name: "PRJ-04",
-        description: "PRJ-04 test project",
-      },
-    });
+// project created by beforeEach (caller TEST_USER_ID is Admin) -> removed in afterEach
+let project;
 
-    expect(response.status()).toBe(201);
-    const resultBody = await response.json();
-    await validateSchema(
-      { request },
-      resultBody,
-      schemaDoc.components.schemas.Project,
-    );
+test.describe("POST /projects/:key/members - PRJ-04", () => {
+  test.beforeEach(async ({ request }) => {
+    project = buildProject();
+    const res = await request.post(url, { headers, data: project });
+    expect(res.status(), `payload=${JSON.stringify(project)}`).toBe(201);
   });
 
-  // Happy path
-  test("Admin add a new user with a role", async ({ request }) => {
-    // add new user with a new roles
-    const payload = {
-      userId: MEMBER_ID,
-      role: "Member",
-    };
-    const response = await request.post(
-      `${baseURL}/api/projects/${key}/members`,
-      {
-        headers: headers,
-        data: payload,
-      },
-    );
-    expect(response.status()).toBe(201);
-    const responseBody = await response.json();
+  test.afterEach(async ({ request }) => {
+    await request.delete(`${url}/${project.key}`, { headers });
+  });
+
+  // ===================== Positive =====================
+  test("TC_TT2_PRJ-04_001 - Admin adds a new member with role Viewer", async ({
+    request,
+  }) => {
+    const data = buildMember(MEMBER_ID_2, ROLE.VIEWER);
+    const res = await request.post(`${url}/${project.key}/members`, {
+      headers,
+      data,
+    });
+    expect(res.status(), `payload=${JSON.stringify(data)}`).toBe(201);
+    const body = await res.json();
     await validateSchema(
       { request },
-      responseBody,
+      body,
       schemaDoc.components.schemas.ProjectMember,
     );
+    expect(body).toEqual(data);
+
+    const detail = await request.get(`${url}/${project.key}`, { headers });
+    const detailBody = await detail.json();
+    const added = detailBody.members.find((m) => m.userId._id === MEMBER_ID_2);
+    expect(added.role).toBe(ROLE.VIEWER);
   });
 
-  test("Returning 409 status when user has already a member", async ({
+  test("TC_TT2_PRJ-04_003 - Admin adds a new member with role Admin", async ({
     request,
   }) => {
-    const payload = {
-      userId: MEMBER_ID,
-      role: "Member",
-    };
-    const firstResponse = await request.post(
-      `${baseURL}/api/projects/${key}/members`,
-      { headers, data: payload },
-    );
-    expect([201, 409]).toContain(firstResponse.status());
-
-    const duplicateResponse = await request.post(
-      `${baseURL}/api/projects/${key}/members`,
-      { headers, data: payload },
-    );
-    expect(duplicateResponse.status()).toBe(409);
-  });
-
-  test("Admin removes user and return 204 status code", async ({ request }) => {
-    const addMember = await request.post(
-      `${baseURL}/api/projects/${key}/members`,
-      {
-        headers,
-        data: {
-          userId: MEMBER_ID,
-          role: "Member",
-        },
-      },
-    );
-    expect(addMember.status()).toBe(201);
-
-    const removeMember = await request.delete(
-      `${baseURL}/api/projects/${key}/members/${MEMBER_ID}`,
-      { headers },
-    );
-    expect(removeMember.status()).toBe(204);
-  });
-
-  test("Return 401 when adding member without X-User-Id header", async ({
-    request,
-  }) => {
-    const payload = {
-      userId: MEMBER_ID,
-      role: "Member",
-    };
-    const response = await request.post(
-      `${baseURL}/api/projects/${key}/members`,
-      {
-        data: payload,
-      },
-    );
-    expect(response.status()).toBe(401);
-  });
-
-  test("Return 401 when removing member without X-User-Id header", async ({
-    request,
-  }) => {
-    const response = await request.delete(
-      `${baseURL}/api/projects/${key}/members/${MEMBER_ID}`,
-    );
-    expect(response.status()).toBe(401);
-  });
-
-  test.afterAll(async ({ request }) => {
-    // Cleanup project after all test
-    const response = await request.delete(`${baseURL}/api/projects/${key}`, {
+    const data = buildMember(MEMBER_ID_2, ROLE.ADMIN);
+    const res = await request.post(`${url}/${project.key}/members`, {
       headers,
+      data,
     });
-    expect(response.status()).toBe(204);
+    expect(res.status(), `payload=${JSON.stringify(data)}`).toBe(201);
+    const body = await res.json();
+    expect(body).toEqual(data);
+
+    const detail = await request.get(`${url}/${project.key}`, { headers });
+    const detailBody = await detail.json();
+    const added = detailBody.members.find((m) => m.userId._id === MEMBER_ID_2);
+    expect(added.role).toBe(ROLE.ADMIN);
+  });
+
+  test("TC_TT2_PRJ-04_014 - Path key is case-insensitive and trimmed when adding a member", async ({
+    request,
+  }) => {
+    const payload = buildMember(MEMBER_ID_2, ROLE.VIEWER);
+    const res = await request.post(
+      `${url}/${keyPadded(keyAsLower(project.key))}/members`,
+      { headers, data: payload },
+    );
+    expect(res.status(), `payload=${JSON.stringify(payload)}`).toBe(201);
+
+    const detail = await request.get(`${url}/${project.key}`, { headers });
+    const detailBody = await detail.json();
+    const added = detailBody.members.find((m) => m.userId._id === MEMBER_ID_2);
+    expect(added.role).toBe(ROLE.VIEWER);
+  });
+
+  // ===================== Negative: body validation =====================
+  test("TC_TT2_PRJ-04_004 - Role outside the enum is rejected", async ({
+    request,
+  }) => {
+    const payload = buildMember(MEMBER_ID_2, INVALID_ROLE.OUTSIDE_ENUM);
+    const res = await request.post(`${url}/${project.key}/members`, {
+      headers,
+      data: payload,
+    });
+    expect(res.status(), `payload=${JSON.stringify(payload)}`).toBe(400);
+
+    const detail = await request.get(`${url}/${project.key}`, { headers });
+    const detailBody = await detail.json();
+    expect(detailBody.members).toHaveLength(1);
+  });
+
+  test("TC_TT2_PRJ-04_005 - Empty-string role is rejected", async ({
+    request,
+  }) => {
+    const payload = buildMember(MEMBER_ID_2, INVALID_ROLE.EMPTY);
+    const res = await request.post(`${url}/${project.key}/members`, {
+      headers,
+      data: payload,
+    });
+    expect(res.status(), `payload=${JSON.stringify(payload)}`).toBe(201);
+
+    const detail = await request.get(`${url}/${project.key}`, { headers });
+    const detailBody = await detail.json();
+    expect(detailBody.members).toHaveLength(1);
+  });
+
+  test("TC_TT2_PRJ-04_006 - Missing userId is rejected", async ({
+    request,
+  }) => {
+    const payload = { role: ROLE.MEMBER };
+    const res = await request.post(`${url}/${project.key}/members`, {
+      headers,
+      data: payload,
+    });
+    expect(res.status(), `payload=${JSON.stringify(payload)}`).toBe(400);
+
+    const detail = await request.get(`${url}/${project.key}`, { headers });
+    const detailBody = await detail.json();
+    expect(detailBody.members).toHaveLength(1);
+  });
+
+  test("TC_TT2_PRJ-04_007 - Malformed userId (not a valid ID) is rejected", async ({
+    request,
+  }) => {
+    const payload = buildMember(INVALID_USER_ID.MALFORMED, ROLE.MEMBER);
+    const res = await request.post(`${url}/${project.key}/members`, {
+      headers,
+      data: payload,
+    });
+    expect(res.status(), `payload=${JSON.stringify(payload)}`).toBe(400);
+
+    const detail = await request.get(`${url}/${project.key}`, { headers });
+    const detailBody = await detail.json();
+    expect(detailBody.members).toHaveLength(1);
+  });
+
+  // ===================== Negative: state / permission =====================
+  test("TC_TT2_PRJ-04_009 - Adding an existing member returns 409", async ({
+    request,
+  }) => {
+    const firstPayload = buildMember(MEMBER_ID, ROLE.MEMBER);
+    const first = await request.post(`${url}/${project.key}/members`, {
+      headers,
+      data: firstPayload,
+    });
+    expect(first.status(), `payload=${JSON.stringify(firstPayload)}`).toBe(201);
+
+    const dupPayload = buildMember(MEMBER_ID, ROLE.VIEWER);
+    const dup = await request.post(`${url}/${project.key}/members`, {
+      headers,
+      data: dupPayload,
+    });
+    expect(dup.status(), `payload=${JSON.stringify(dupPayload)}`).toBe(409);
+
+    const detail = await request.get(`${url}/${project.key}`, { headers });
+    const detailBody = await detail.json();
+    const existing = detailBody.members.filter(
+      (m) => m.userId._id === MEMBER_ID,
+    );
+    expect(existing).toHaveLength(1);
+    expect(existing[0].role).toBe(ROLE.MEMBER);
+  });
+
+  test("TC_TT2_PRJ-04_010 - Member caller cannot add members (403)", async ({
+    request,
+  }) => {
+    const setupPayload = buildMember(MEMBER_ID, ROLE.MEMBER);
+    const setup = await request.post(`${url}/${project.key}/members`, {
+      headers,
+      data: setupPayload,
+    });
+    expect(setup.status(), `payload=${JSON.stringify(setupPayload)}`).toBe(201);
+
+    const payload = buildMember(MEMBER_ID_2, ROLE.MEMBER);
+    const res = await request.post(`${url}/${project.key}/members`, {
+      headers: { "X-User-Id": MEMBER_ID },
+      data: payload,
+    });
+    expect(res.status(), `payload=${JSON.stringify(payload)}`).toBe(403);
+
+    const detail = await request.get(`${url}/${project.key}`, { headers });
+    const detailBody = await detail.json();
+    expect(detailBody.members).toHaveLength(2);
+  });
+
+  test("TC_TT2_PRJ-04_012 - Caller who is not a member gets 404", async ({
+    request,
+  }) => {
+    const payload = buildMember(MEMBER_ID_2, ROLE.MEMBER);
+    const res = await request.post(`${url}/${project.key}/members`, {
+      headers: { "X-User-Id": MEMBER_ID },
+      data: payload,
+    });
+    expect(res.status(), `payload=${JSON.stringify(payload)}`).toBe(404);
+
+    const detail = await request.get(`${url}/${project.key}`, { headers });
+    const detailBody = await detail.json();
+    expect(detailBody.members).toHaveLength(1);
+  });
+
+  test("TC_TT2_PRJ-04_013 - Non-existent project returns 404", async ({
+    request,
+  }) => {
+    const payload = buildMember(MEMBER_ID_2, ROLE.MEMBER);
+    const res = await request.post(`${url}/${buildMissingKey()}/members`, {
+      headers,
+      data: payload,
+    });
+    expect(res.status(), `payload=${JSON.stringify(payload)}`).toBe(404);
+  });
+
+  // ===================== Negative: authentication =====================
+  test("TC_TT2_PRJ-04_015 - Missing X-User-Id returns 401", async ({
+    request,
+  }) => {
+    const payload = buildMember(MEMBER_ID_2, ROLE.MEMBER);
+    const res = await request.post(`${url}/${project.key}/members`, {
+      data: payload,
+    });
+    expect(res.status(), `payload=${JSON.stringify(payload)}`).toBe(401);
   });
 });

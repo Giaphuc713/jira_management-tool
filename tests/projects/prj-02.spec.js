@@ -5,13 +5,13 @@ import {
   MEMBER_ID,
   MEMBER_ID_2,
   USER_UNACTIVE_ID,
-} from "../../src/utilities/constant.js";
-import { schemaDoc, validateSchema } from "../../src/utilities/validation.js";
+} from "@/utilities/constant.js";
+import { schemaDoc, validateSchema } from "@/utilities/validation.js";
 import {
   buildProject,
   buildMemberRole,
-} from "../../src/data-test/projects/prj-02/faker.js";
-import { UNKNOWN_USER_ID } from "../../src/data-test/projects/prj-02/invalid-values.js";
+} from "@/data-test/projects/prj-02/faker.js";
+import { UNKNOWN_USER_ID } from "@/data-test/projects/prj-02/invalid-values.js";
 
 const baseURL = process.env.BASE_URL;
 const url = `${baseURL}/api/projects`;
