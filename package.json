@@ -1,24 +1,23 @@
 {
   "name": "mockapi_services",
   "version": "1.0.0",
-  "description": "",
+  "description": "Task/Jira-like REST API and its Playwright automation",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test:regression": "cross-env TARGET_ENV=regression npm run test",
+    "mock": "json-server --watch src/mock/db.json --port 4000 --read-only",
+    "test": "playwright test -c automation-test/playwright.config.js automation-test/tests/comments automation-test/tests/issues automation-test/tests/projects automation-test/tests/users",
     "test:smoke": "cross-env TARGET_ENV=smoke npm run test",
-    "mock": "json-server --watch src/mock/db.json  --port 4000 --read-only ",
-    "test/mockoon": "npx playwright test tests/mocks/mockoon.spec.js",
-    "test/wiremock": "npx playwright test tests/mocks/wiremock.spec.js",
-    "test/jsonserver": "npx playwright test tests/mocks/json-server.spec.js",
-    "test": "npx playwright test tests/comments/ tests/issues/ tests/projects/ tests/users/"
+    "test:regression": "cross-env TARGET_ENV=regression npm run test",
+    "test:mockoon": "playwright test -c automation-test/playwright.config.js automation-test/tests/mocks/mockoon.spec.js",
+    "test:wiremock": "playwright test -c automation-test/playwright.config.js automation-test/tests/mocks/wiremock.spec.js",
+    "test:jsonserver": "playwright test -c automation-test/playwright.config.js automation-test/tests/mocks/json-server.spec.js",
+    "report": "playwright show-report automation-test/playwright-report"
   },
   "_moduleAliases": {
     "@": "src"
   },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {

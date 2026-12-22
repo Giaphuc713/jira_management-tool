@@ -1,17 +1,20 @@
-.env
-node_modules/
+# Dependencies
+**/node_modules/
+
+# Env (keep examples)
 .env
 .env.*
-!.env.example
-npm-debug.log*
-.env.example
-*.md
-!DOCKER_CONCEPTS.md
+**/.env
+**/.env.*
+!**/.env.example
 
+# Logs
+*.log
+npm-debug.log*
 
 # Playwright
-/test-results/
-/playwright-report/
-/blob-report/
-/playwright/.cache/
-/playwright/.auth/
+**/test-results/
+**/playwright-report/
+**/blob-report/
+**/playwright/.cache/
+**/playwright/.auth/

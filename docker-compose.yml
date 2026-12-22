@@ -9,7 +9,9 @@ services:
       retries: 10
 
   app:
-    build: .
+    build:
+      context: .
+      dockerfile: src/Dockerfile
     ports: ["3000:3000"]
     environment:
       MONGO_URL: mongodb://mongo:27017/taskJira
@@ -17,7 +19,9 @@ services:
       mongo: { condition: service_healthy }
 
   app-second:
-    build: .
+    build:
+      context: .
+      dockerfile: src/Dockerfile
     ports: ["3001:3000"]
     environment:
       MONGO_URL: mongodb://mongo:27017/taskJira
