@@ -7,7 +7,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "mock": "json-server --watch src/mock/db.json --port 4000 --read-only",
-    "test": "playwright test -c automation-test/playwright.config.js automation-test/tests/comments automation-test/tests/issues automation-test/tests/projects automation-test/tests/users",
+    "test": "playwright test automation-test/tests/api/issue.spec.ts automation-test/tests/api/project.spec.ts automation-test/tests/api/user.spec.ts",
     "test:smoke": "cross-env TARGET_ENV=smoke npm run test",
     "test:regression": "cross-env TARGET_ENV=regression npm run test",
     "test:mockoon": "playwright test -c automation-test/playwright.config.js automation-test/tests/mocks/mockoon.spec.js",

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import "dotenv/config";
-import { schemaDoc, validateSchema } from "@/utils/validation.js";
+import { schemaDoc, validateSchema } from "@/src/utils/validation.js";
 
 const baseURL = process.env.MOCK_BASE_URL;
 const issueListSchema = {

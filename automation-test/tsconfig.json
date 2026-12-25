@@ -9,6 +9,18 @@
       "@/*": ["./*"]
     }
   },
-  "include": ["**/*.js", "playwright.config.js"],
+  "include": [
+    "**/*.ts",
+    "**/*.js",
+    "playwright.config.js",
+    "src/api/api-clients/comment-api-client.ts",
+    "src/api/api-clients/user-api-client.ts",
+    "src/api/api-clients/issue-api-client.ts",
+    "src/api/api-endpoints/project-api-endpoint.js",
+    "src/api/api-endpoints/project-api-endpoint.js",
+    "src/fixtures/api-fixture.ts",
+    "src/api/api-services/project-api-service.ts",
+    "src/api/api-clients/project-api-client.ts"
+  ],
   "exclude": ["node_modules", "playwright-report", "test-results"]
 }
